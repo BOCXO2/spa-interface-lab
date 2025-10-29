@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>АИС Аудитории</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>АИС “Учебные аудитории”</h1>
+    <nav>
+      <button onclick="showSection('home')">Главная</button>
+      <button onclick="showSection('list')">Просмотр</button>
+      <button onclick="showSection('add')">Добавить</button>
+      <button id="authButton" onclick="showSection('auth')">Войти</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="active">
+      <h2>Добро пожаловать!</h2>
+      <p>Это информационная система для учёта учебных аудиторий.</p>
+    </section>
+
+    <section id="list">
+      <h2>Список аудиторий</h2>
+      <input type="text" id="filterInput" placeholder="Фильтр по корпусу или номеру..." oninput="filterRooms()">
+      <ul id="roomList"></ul>
+
+      <div class="pagination">
+        <button onclick="prevPage()">Предыдущая</button>
+        <span id="pageNumber">Стр. 1</span>
+        <button onclick="nextPage()">Следующая</button>
+      </div>
+    </section>
+
+    <section id="add">
+      <h2>Добавить аудиторию</h2>
+      <form id="addForm" onsubmit="addRoom(event)">
+        <label>Номер аудитории:</label>
+        <input type="text" id="number" required>
+
+        <label>Корпус:</label>
+        <input type="text" id="building" required>
+
+        <label>Вместимость:</label>
+        <input type="number" id="capacity" required>
+
+        <button type="submit">Сохранить</button>
+      </form>
+    </section>
+
+    <section id="auth">
+      <h2>Авторизация</h2>
+      <form id="loginForm" onsubmit="login(event)">
+        <label>Логин:</label>
+        <input type="text" id="login" required>
+
+        <label>Пароль:</label>
+        <input type="password" id="password" required>
+
+        <button type="submit">Войти</button>
+        <p>Нет аккаунта? <a href="#" onclick="register()">Зарегистрироваться</a></p>
+      </form>
+    </section>
+
+    <section id="error">
+      <h2>Ошибка</h2>
+      <p>Произошла ошибка. Попробуйте позже.</p>
+      <button onclick="showSection('home')">На главную</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2025 АИС “Учебные аудитории”. Все права защищены.</p>
+  </footer>
+
+  <script>
+    let rooms = [];
+    let currentPage = 1;
+    const perPage = 5;
+    let currentUser = localStorage.getItem('currentUser') || null;
+
+    function showSection(id) {
+      document.querySelectorAll("main section").forEach(s => s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
+    function addRoom(e) {
+      e.preventDefault();
+      if (!currentUser) {
+        alert("Сначала войдите в систему!");
+        showSection('auth');
+        return;
+      }
+
+      const number = document.getElementById('number').value.trim();
+      const building = document.getElementById('building').value.trim();
+      const capacity = document.getElementById('capacity').value.trim();
+
+      if (rooms.some(r => r.number === number && r.building === building)) {
+        alert("Такая аудитория уже существует!");
+        return;
+      }
+
+      rooms.push({ number, building, capacity });
+      document.getElementById('addForm').reset();
+      showSection('list');
+      renderRooms();
+    }
+
+    function renderRooms() {
+      const list = document.getElementById('roomList');
+      list.innerHTML = '';
+
+      const filtered = filterRooms(true);
+      const start = (currentPage - 1) * perPage;
+      const paginated = filtered.slice(start, start + perPage);
+
+      if (paginated.length === 0) {
+        list.innerHTML = '<li>Нет данных для отображения.</li>';
+      } else {
+        for (const r of paginated) {
+          const li = document.createElement('li');
+          li.textContent = `Аудитория ${r.number}, корпус ${r.building}, вместимость ${r.capacity}`;
+          list.appendChild(li);
+        }
+      }
+
+      document.getElementById('pageNumber').textContent = `Стр. ${currentPage}`;
+    }
+
+    function nextPage() {
+      const total = Math.ceil(filterRooms(true).length / perPage);
+      if (currentPage < total) {
+        currentPage++;
+        renderRooms();
+      }
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        renderRooms();
+      }
+    }
+
+    function filterRooms(returnList = false) {
+      const text = document.getElementById('filterInput').value.toLowerCase();
+      const filtered = rooms.filter(r =>
+        r.number.toLowerCase().includes(text) || r.building.toLowerCase().includes(text)
+      );
+      if (!returnList) renderRooms();
+      return filtered;
+    }
+
+    function register() {
+      const login = prompt("Введите логин:");
+      const password = prompt("Введите пароль:");
+      if (login && password) {
+        if (localStorage.getItem(login)) {
+          alert("Пользователь с таким логином уже существует!");
+          return;
+        }
+        localStorage.setItem(login, password);
+        alert("Регистрация успешна!");
+      }
+    }
+
+    function login(e) {
+      e.preventDefault();
+      const login = document.getElementById('login').value;
+      const password = document.getElementById('password').value;
+
+      const stored = localStorage.getItem(login);
+      if (stored === password) {
+        alert("Добро пожаловать, " + login + "!");
+        currentUser = login;
+        localStorage.setItem('currentUser', login);
+        updateAuthButton();
+        showSection('home');
+      } else {
+        alert("Неверные данные для входа!");
+      }
+    }
+
+    function logout() {
+      alert("Вы вышли из аккаунта " + currentUser);
+      currentUser = null;
+      localStorage.removeItem('currentUser');
+      updateAuthButton();
+      showSection('home');
+    }
+
+    function updateAuthButton() {
+      const btn = document.getElementById('authButton');
+      if (currentUser) {
+        btn.textContent = `Выйти (${currentUser})`;
+        btn.onclick = logout;
+      } else {
+        btn.textContent = "Войти";
+        btn.onclick = () => showSection('auth');
+      }
+    }
+
+    updateAuthButton();
+  </script>
+</body>
+</html>
